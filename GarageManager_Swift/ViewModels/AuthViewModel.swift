@@ -4,26 +4,26 @@ import Supabase
 
 @Observable
 public final class AuthViewModel {
-    public var email: String = ""
+    private static let rememberedEmailKey = "auth_remembered_email"
+    private static let rememberMeKey = "auth_remember_me"
+
+    public var email: String
     public var password: String = ""
     public var isLoading: Bool = false
     public var errorMessage: String?
     public var isPasswordVisible: Bool = false
-    public var rememberMe: Bool = true
+    public var rememberMe: Bool
     
-    public init() {}
+    public init() {
+        let shouldRemember = UserDefaults.standard.object(forKey: Self.rememberMeKey) as? Bool ?? true
+        self.rememberMe = shouldRemember
+        self.email = shouldRemember ? (UserDefaults.standard.string(forKey: Self.rememberedEmailKey) ?? "") : ""
+    }
     
     /// Kiểm tra tính hợp lệ sơ bộ của form
     public var isFormValid: Bool {
         !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         password.count >= 6
-    }
-    
-    /// Tự động điền tài khoản quản trị mẫu để trải nghiệm nhanh
-    public func fillDemoCredentials() {
-        self.email = "admin@mtpro.vn"
-        self.password = "123456"
-        self.errorMessage = nil
     }
     
     /// Xử lý đăng nhập qua Supabase Auth (có fallback cho tài khoản demo)
@@ -42,6 +42,7 @@ public final class AuthViewModel {
         // 1. Cho phép tài khoản demo nội bộ đăng nhập nhanh không cần mạng
         if (trimmedEmail == "admin@mtpro.vn" || trimmedEmail == "demo@garage.vn") && password == "123456" {
             try? await Task.sleep(nanoseconds: 600_000_000)
+            persistRememberedEmail(trimmedEmail)
             isLoading = false
             return true
         }
@@ -52,12 +53,22 @@ public final class AuthViewModel {
                 email: trimmedEmail,
                 password: password
             )
+            persistRememberedEmail(trimmedEmail)
             isLoading = false
             return true
         } catch {
             isLoading = false
             errorMessage = error.localizedDescription
             return false
+        }
+    }
+    
+    private func persistRememberedEmail(_ email: String) {
+        UserDefaults.standard.set(rememberMe, forKey: Self.rememberMeKey)
+        if rememberMe {
+            UserDefaults.standard.set(email, forKey: Self.rememberedEmailKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.rememberedEmailKey)
         }
     }
     
