@@ -6,6 +6,9 @@ import SwiftUI
 public struct LoginView: View {
     @Environment(AppNavigationState.self) private var navigationState: AppNavigationState?
     @State private var viewModel = AuthViewModel()
+    @State private var showForgotPasswordAlert = false
+    @State private var resetEmail = ""
+    @State private var resetFeedbackMessage: String?
     @FocusState private var focusedField: Field?
     
     private enum Field: Hashable {
@@ -198,7 +201,8 @@ public struct LoginView: View {
                                 Spacer()
                                 
                                 Button {
-                                    // Action khôi phục mật khẩu
+                                    resetEmail = viewModel.email
+                                    showForgotPasswordAlert = true
                                 } label: {
                                     Text("Quên mật khẩu?")
                                         .font(.system(size: 13, weight: .semibold))
@@ -290,15 +294,36 @@ public struct LoginView: View {
                         .padding(.horizontal, 24)
                         
                         Spacer(minLength: 44)
+                        }
+                        .frame(minHeight: proxy.size.height)
                     }
-                    .frame(minHeight: proxy.size.height)
                 }
-            }
             }
             .toolbar(.hidden, for: .navigationBar)
             .preferredColorScheme(.dark)
             .onTapGesture {
                 focusedField = nil
+            }
+            .alert("Khôi phục mật khẩu", isPresented: $showForgotPasswordAlert) {
+                TextField("Email tài khoản", text: $resetEmail)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.emailAddress)
+                Button("Gửi liên kết") {
+                    Task {
+                        resetFeedbackMessage = await viewModel.sendPasswordReset(to: resetEmail)
+                    }
+                }
+                Button("Huỷ", role: .cancel) {}
+            } message: {
+                Text("Nhập email đăng ký để nhận hướng dẫn đặt lại mật khẩu.")
+            }
+            .alert("Thông báo", isPresented: Binding(
+                get: { resetFeedbackMessage != nil },
+                set: { if !$0 { resetFeedbackMessage = nil } }
+            )) {
+                Button("Đóng", role: .cancel) {}
+            } message: {
+                Text(resetFeedbackMessage ?? "")
             }
         }
     }

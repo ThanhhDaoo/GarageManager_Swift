@@ -72,6 +72,22 @@ public final class AuthViewModel {
         }
     }
     
+    /// Gửi email khôi phục mật khẩu qua Supabase Auth
+    @MainActor
+    public func sendPasswordReset(to rawEmail: String) async -> String {
+        let trimmedEmail = rawEmail.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmedEmail.isEmpty, trimmedEmail.contains("@") else {
+            return "Vui lòng nhập địa chỉ email hợp lệ để khôi phục mật khẩu."
+        }
+        
+        do {
+            try await SupabaseManager.shared.client.auth.resetPasswordForEmail(trimmedEmail)
+            return "Liên kết đặt lại mật khẩu đã được gửi tới \(trimmedEmail)."
+        } catch {
+            return "Không thể gửi yêu cầu khôi phục: \(error.localizedDescription)"
+        }
+    }
+    
     /// Đăng xuất khỏi hệ thống
     @MainActor
     public func signOut() async {
