@@ -3,6 +3,7 @@ import SwiftUI
 public struct DashboardView: View {
     @Environment(AppNavigationState.self) private var navigationState: AppNavigationState?
     @State private var viewModel = DashboardViewModel()
+    @State private var showNotifications = false
     
     public init() {}
     
@@ -41,14 +42,23 @@ public struct DashboardView: View {
                     Spacer()
                     
                     Button {
-                        // Mở danh sách thông báo
+                        showNotifications = true
                     } label: {
-                        Image(systemName: "bell.fill")
-                            .font(.system(size: 16))
-                            .foregroundStyle(.orange)
-                            .frame(width: 40, height: 40)
-                            .background(Color(.systemGray6))
-                            .clipShape(Circle())
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: "bell.fill")
+                                .font(.system(size: 16))
+                                .foregroundStyle(.orange)
+                                .frame(width: 40, height: 40)
+                                .background(Color(.systemGray6))
+                                .clipShape(Circle())
+                            
+                            if viewModel.unreadNotificationCount > 0 {
+                                Circle()
+                                    .fill(Color.red)
+                                    .frame(width: 10, height: 10)
+                                    .offset(x: -2, y: 2)
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -75,7 +85,7 @@ public struct DashboardView: View {
                             value: "\(viewModel.activeVehiclesCount) xe",
                             icon: "wrench.and.screwdriver.fill",
                             color: .blue,
-                            subtitle: "Chiếm 3/4 khoang nâng"
+                            subtitle: "Chiếm \(viewModel.occupiedLiftBaysCount)/\(viewModel.liftBays.count) khoang nâng"
                         )
                         
                         MetricCard(
@@ -134,7 +144,66 @@ public struct DashboardView: View {
             .refreshable {
                 await viewModel.fetchDashboardData()
             }
+            .sheet(isPresented: $showNotifications) {
+                NotificationListSheet(
+                    notifications: $viewModel.notifications,
+                    onMarkAllRead: viewModel.markAllNotificationsRead
+                )
+            }
         }
+    }
+}
+
+private struct NotificationListSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var notifications: [GarageNotification]
+    let onMarkAllRead: () -> Void
+    
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach($notifications) { $item in
+                    HStack(alignment: .top, spacing: 12) {
+                        Circle()
+                            .fill(item.isRead ? Color.clear : Color.blue)
+                            .frame(width: 8, height: 8)
+                            .padding(.top, 6)
+                        
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(item.title)
+                                    .font(.subheadline.weight(item.isRead ? .medium : .semibold))
+                                Spacer()
+                                Text(item.timeAgo)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(item.detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        item.isRead = true
+                    }
+                }
+            }
+            .navigationTitle("Thông báo")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Đã đọc tất cả", action: onMarkAllRead)
+                        .font(.subheadline)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Đóng") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
