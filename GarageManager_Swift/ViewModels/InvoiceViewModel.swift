@@ -85,5 +85,15 @@ public final class InvoiceViewModel {
             workOrders[index].status = status
         }
     }
+    
+    @MainActor
+    public func addWorkOrder(_ order: WorkOrder) {
+        workOrders.insert(order, at: 0)
+    }
+    
+    public func nextOrderCode() -> String {
+        let nextIndex = workOrders.count + 1
+        return String(format: "WO-2410-%03d", nextIndex)
+    }
 }
 
