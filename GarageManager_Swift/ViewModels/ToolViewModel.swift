@@ -62,5 +62,14 @@ public final class ToolViewModel {
     public func requestPurchase(toolName: String, quantity: Int, estimatedPrice: Double?) async {
         // Gửi đề xuất mua sắm vào Supabase
     }
+    
+    @MainActor
+    public func addTool(_ tool: Tool) {
+        tools.insert(tool, at: 0)
+    }
+    
+    public func nextToolCode() -> String {
+        String(format: "TL-%03d", tools.count + 1)
+    }
 }
 

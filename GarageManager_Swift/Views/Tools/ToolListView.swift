@@ -93,6 +93,88 @@ public struct ToolListView: View {
             .refreshable {
                 await viewModel.fetchTools()
             }
+            .sheet(isPresented: $showingAddSheet) {
+                AddToolSheet(toolCode: viewModel.nextToolCode()) { newTool in
+                    viewModel.addTool(newTool)
+                }
+            }
+        }
+    }
+}
+
+private struct AddToolSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let toolCode: String
+    let onSave: (Tool) -> Void
+    
+    private let categories = [
+        "Dụng cụ khí nén",
+        "Dụng cụ cầm tay",
+        "Thiết bị điện tử",
+        "Dụng cụ đo kiểm",
+        "Thiết bị nâng hạ"
+    ]
+    
+    @State private var name = ""
+    @State private var selectedCategory = "Dụng cụ cầm tay"
+    @State private var quantity = 1
+    @State private var unitPriceText = ""
+    @State private var location = ""
+    @State private var notes = ""
+    
+    private var isValid: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Thông tin dụng cụ") {
+                    TextField("Tên dụng cụ / thiết bị", text: $name)
+                    Picker("Danh mục", selection: $selectedCategory) {
+                        ForEach(categories, id: \.self) { category in
+                            Text(category).tag(category)
+                        }
+                    }
+                    Stepper("Số lượng: \(quantity)", value: $quantity, in: 1...100)
+                }
+                
+                Section("Chi tiết lưu trữ & Giá trị") {
+                    TextField("Đơn giá ước tính (VNĐ)", text: $unitPriceText)
+                        .keyboardType(.numberPad)
+                    TextField("Vị trí cất giữ (VD: Tủ A1)", text: $location)
+                    TextField("Ghi chú (không bắt buộc)", text: $notes, axis: .vertical)
+                        .lineLimit(2...3)
+                }
+            }
+            .navigationTitle("Thêm dụng cụ \(toolCode)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Huỷ") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lưu") {
+                        let trimmedLocation = location.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let newTool = Tool(
+                            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                            code: toolCode,
+                            category: selectedCategory,
+                            totalQuantity: quantity,
+                            availableQuantity: quantity,
+                            unitPrice: Double(unitPriceText),
+                            location: trimmedLocation.isEmpty ? nil : trimmedLocation,
+                            notes: trimmedNotes.isEmpty ? nil : trimmedNotes
+                        )
+                        onSave(newTool)
+                        dismiss()
+                    }
+                    .disabled(!isValid)
+                }
+            }
         }
     }
 }
