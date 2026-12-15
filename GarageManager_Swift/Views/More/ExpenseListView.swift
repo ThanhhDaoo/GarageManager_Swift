@@ -90,6 +90,94 @@ public struct ExpenseListView: View {
         }
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showingAddSheet) {
+            AddExpenseSheet { newExpense in
+                expenses.insert(newExpense, at: 0)
+            }
+        }
+    }
+}
+
+private struct AddExpenseSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onSave: (Expense) -> Void
+    
+    private let categories = [
+        "Mặt bằng",
+        "Điện nước",
+        "Vật tư tiêu hao",
+        "Bảo trì thiết bị",
+        "Lương & Thưởng",
+        "Chi phí khác"
+    ]
+    
+    @State private var title = ""
+    @State private var selectedCategory = "Vật tư tiêu hao"
+    @State private var amountText = ""
+    @State private var expenseDate = Date()
+    @State private var isRecurring = false
+    @State private var notes = ""
+    
+    private var parsedAmount: Double? {
+        guard let value = Double(amountText.trimmingCharacters(in: .whitespacesAndNewlines)),
+              value > 0 else {
+            return nil
+        }
+        return value
+    }
+    
+    private var isValid: Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && parsedAmount != nil
+    }
+    
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Thông tin khoản chi") {
+                    TextField("Tên khoản chi", text: $title)
+                    Picker("Danh mục", selection: $selectedCategory) {
+                        ForEach(categories, id: \.self) { category in
+                            Text(category).tag(category)
+                        }
+                    }
+                    TextField("Số tiền (VNĐ)", text: $amountText)
+                        .keyboardType(.numberPad)
+                    DatePicker("Ngày chi", selection: $expenseDate, displayedComponents: .date)
+                    Toggle("Chi phí cố định hàng tháng", isOn: $isRecurring)
+                }
+                
+                Section("Ghi chú") {
+                    TextField("Ghi chú thêm (không bắt buộc)", text: $notes, axis: .vertical)
+                        .lineLimit(2...3)
+                }
+            }
+            .navigationTitle("Thêm khoản chi")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Huỷ") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lưu") {
+                        guard let amount = parsedAmount else { return }
+                        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let newExpense = Expense(
+                            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                            category: selectedCategory,
+                            amount: amount,
+                            expenseDate: expenseDate,
+                            isRecurring: isRecurring,
+                            notes: trimmedNotes.isEmpty ? nil : trimmedNotes
+                        )
+                        onSave(newExpense)
+                        dismiss()
+                    }
+                    .disabled(!isValid)
+                }
+            }
+        }
     }
 }
 
