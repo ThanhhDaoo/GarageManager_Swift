@@ -45,6 +45,30 @@ public struct ProductListView: View {
             
             Divider()
             
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Tìm theo tên hoặc mã SKU", text: $searchText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled(true)
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color(.systemGroupedBackground))
+            
             List {
                 if lowStockCount > 0 {
                     Section {
@@ -118,10 +142,106 @@ public struct ProductListView: View {
                     }
                 }
             }
-            .searchable(text: $searchText, prompt: "Tìm theo tên hoặc mã SKU")
         }
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showingAddSheet) {
+            AddProductSheet { newProduct in
+                products.insert(newProduct, at: 0)
+            }
+        }
+    }
+}
+
+private struct AddProductSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onSave: (Product) -> Void
+    
+    private let categories = [
+        "Dầu nhớt",
+        "Lọc phụ tùng",
+        "Hệ thống phanh",
+        "Dung dịch",
+        "Đánh lửa",
+        "Phụ tùng khác"
+    ]
+    
+    @State private var name = ""
+    @State private var sku = ""
+    @State private var selectedCategory = "Lọc phụ tùng"
+    @State private var unit = "Cái"
+    @State private var unitPriceText = ""
+    @State private var stockQuantity = 10
+    @State private var minStockAlert = 5
+    @State private var location = ""
+    
+    private var parsedPrice: Double? {
+        guard let price = Double(unitPriceText.trimmingCharacters(in: .whitespacesAndNewlines)),
+              price > 0 else {
+            return nil
+        }
+        return price
+    }
+    
+    private var isValid: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !sku.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        parsedPrice != nil
+    }
+    
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Thông tin sản phẩm") {
+                    TextField("Tên vật tư / phụ tùng", text: $name)
+                    TextField("Mã SKU (VD: FLT-TY-02)", text: $sku)
+                        .textInputAutocapitalization(.characters)
+                    Picker("Danh mục", selection: $selectedCategory) {
+                        ForEach(categories, id: \.self) { category in
+                            Text(category).tag(category)
+                        }
+                    }
+                    TextField("Đơn vị tính (VD: Cái, Can, Bộ)", text: $unit)
+                }
+                
+                Section("Tồn kho & Giá bán") {
+                    TextField("Đơn giá (VNĐ)", text: $unitPriceText)
+                        .keyboardType(.numberPad)
+                    Stepper("Số lượng tồn: \(stockQuantity)", value: $stockQuantity, in: 0...1000)
+                    Stepper("Cảnh báo tối thiểu: \(minStockAlert)", value: $minStockAlert, in: 1...100)
+                    TextField("Vị trí kệ (không bắt buộc)", text: $location)
+                }
+            }
+            .navigationTitle("Thêm sản phẩm")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Huỷ") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lưu") {
+                        guard let price = parsedPrice else { return }
+                        let trimmedUnit = unit.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let trimmedLocation = location.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let newProduct = Product(
+                            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                            sku: sku.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+                            category: selectedCategory,
+                            unit: trimmedUnit.isEmpty ? "Cái" : trimmedUnit,
+                            unitPrice: price,
+                            stockQuantity: stockQuantity,
+                            minStockAlert: minStockAlert,
+                            location: trimmedLocation.isEmpty ? nil : trimmedLocation
+                        )
+                        onSave(newProduct)
+                        dismiss()
+                    }
+                    .disabled(!isValid)
+                }
+            }
+        }
     }
 }
 
