@@ -78,6 +78,85 @@ public struct TechnicianListView: View {
         }
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showingAddSheet) {
+            AddTechnicianSheet { newTechnician in
+                technicians.insert(newTechnician, at: 0)
+            }
+        }
+    }
+}
+
+private struct AddTechnicianSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onSave: (Technician) -> Void
+    
+    private let roles = [
+        "Thợ trưởng",
+        "Kỹ thuật viên",
+        "Thợ điện ô tô",
+        "Thợ đồng sơn",
+        "Học việc"
+    ]
+    
+    @State private var fullName = ""
+    @State private var phone = ""
+    @State private var selectedRole = "Kỹ thuật viên"
+    @State private var specialty = ""
+    @State private var selectedStatus: TechnicianStatus = .available
+    
+    private var isValid: Bool {
+        !fullName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !phone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !specialty.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Thông tin nhân sự") {
+                    TextField("Họ và tên", text: $fullName)
+                    TextField("Số điện thoại", text: $phone)
+                        .keyboardType(.phonePad)
+                    Picker("Chức vụ", selection: $selectedRole) {
+                        ForEach(roles, id: \.self) { role in
+                            Text(role).tag(role)
+                        }
+                    }
+                }
+                
+                Section("Chuyên môn & Trạng thái") {
+                    TextField("Chuyên môn (VD: Máy - Gầm)", text: $specialty)
+                    Picker("Trạng thái hiện tại", selection: $selectedStatus) {
+                        ForEach(TechnicianStatus.allCases, id: \.self) { status in
+                            Text(status.title).tag(status)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Thêm kỹ thuật viên")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Huỷ") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lưu") {
+                        let newTechnician = Technician(
+                            fullName: fullName.trimmingCharacters(in: .whitespacesAndNewlines),
+                            phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
+                            role: selectedRole,
+                            specialty: specialty.trimmingCharacters(in: .whitespacesAndNewlines),
+                            status: selectedStatus
+                        )
+                        onSave(newTechnician)
+                        dismiss()
+                    }
+                    .disabled(!isValid)
+                }
+            }
+        }
     }
 }
 
